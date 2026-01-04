@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>TolleshuntDarcyMap</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+  <style>
+    body {
+      margin: 0;
+      font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+      background: #e9f2ec;
+      color: #23333a;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #map {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #dbe4ea;
+    }
+
+    #layers-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 280px;
+      height: 100vh;
+      background: #f7faf8;
+      border-left: 1px solid #c4d4cc;
+      box-shadow: -2px 0 6px rgba(0,0,0,0.12);
+      padding: 12px 12px 16px 12px;
+      box-sizing: border-box;
+      font-size: 14px;
+      overflow-y: auto;
+      z-index: 1000;
+      transition: transform 0.2s ease;
+    }
+
+    #layers-panel.hidden {
+      transform: translateX(100%);
+    }
+
+    #layers-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    #layers-header-title {
+      font-weight: 600;
+      font-size: 18px;
+      letter-spacing: 0.02em;
+      color: #1c4a3c;
+    }
+
+    #help-btn, #locate-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 16px;
+      border: 1px solid #7fb59b;
+      background: #d7f0e3;
+      color: #1c4a3c;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #locate-btn {
+      width: 100%;
+      margin-top: 10px;
+      font-weight: 600;
+      padding: 8px;
+    }
+
+    #locate-btn.active-tracking {
+      background: #4b9c7a;
+      color: white;
+      border-color: #3a7a5f;
+    }
+
+    #help-btn:hover, #locate-btn:hover {
+      background: #c7e6d8;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+    }
+    
+    #locate-btn.active-tracking:hover {
+      background: #3d8266;
+    }
+
+    #layers-close-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 16px;
+      border: 1px solid #c4d4cc;
+      background: #ffffff;
+      color: #23333a;
+      margin-left: 4px;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #layers-close-btn:hover {
+      background: #e3ece6;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+    }
+
+    #layers-toggle-btn {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 1100;
+      padding: 6px 14px;
+      font-size: 13px;
+      border-radius: 18px;
+      border: 1px solid #7fb59b;
+      background: #d7f0e3;
+      color: #1c4a3c;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+      display: none;
+    }
+
+    #layers-toggle-btn:hover {
+      background: #c7e6d8;
+    }
+
+    #help-box {
+      display: none;
+    }
+
+    h3 {
+      margin-top: 8px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #355565;
+    }
+
+    .layer-item {
+      margin-bottom: 10px;
+      border-bottom: 1px solid #d4e0d9;
+      padding-bottom: 8px;
+    }
+
+    .layer-title {
+      font-weight: 500;
+      display: inline-block;
+      margin-left: 4px;
+      color: #23333a;
+    }
+
+    .slider-row {
+      margin-top: 4px;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: #4b9c7a;
+    }
+
+    input[type="checkbox"] {
+      accent-color: #4b9c7a;
+      cursor: pointer;
+    }
+
+    .leaflet-control-home {
+      background: #f7faf8;
+      border-radius: 4px;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.35);
+      padding: 0;
+      border: 1px solid #c4d4cc;
+    }
+
+    .leaflet-control-home button {
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 30px;
+      color: #1c4a3c;
+    }
+
+    .leaflet-control-home button:hover {
+      background: #d7f0e3;
+    }
+
+    .leaflet-control-zoom a {
+      background: #f7faf8;
+      color: #23333a;
+      border: 1px solid #c4d4cc;
+    }
+
+    .leaflet-control-zoom a:hover {
+      background: #d7f0e3;
+      color: #1c4a3c;
+    }
+
+    #help-overlay {
+      display: none;
+      position: fixed;
+      z-index: 2000;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.45);
+    }
+
+    #help-dialog {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #f7faf8;
+      padding: 20px;
+      max-width: 640px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.35);
+      border-radius: 6px;
+      font-size: 14px;
+      border: 1px solid #c4d4cc;
+    }
+
+    #help-dialog h2 {
+      margin-top: 0;
+      margin-bottom: 8px;
+      font-size: 18px;
+      color: #1c4a3c;
+    }
+
+    #help-dialog h3 {
+      margin-top: 12px;
+    }
+
+    #help-close {
+      float: right;
+      cursor: pointer;
+      border: none;
+      background: #d7f0e3;
+      padding: 4px 10px;
+      margin-left: 10px;
+      border-radius: 14px;
+      color: #1c4a3c;
+      font-size: 12px;
+    }
+
+    #help-close:hover {
+      background: #c7e6d8;
+    }
+
+    #help-dialog p {
+      margin-bottom: 0.6em;
+    }
+
+    #help-dialog ul {
+      margin-top: 0.2em;
+      padding-left: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <button id="layers-toggle-btn">Layers</button>
+
+  <div id="layers-panel">
+    <div id="layers-header">
+      <div id="layers-header-title"><b>TolleshuntDarcyWalkingMap</b></div>
+      <div>
+        <button id="help-btn">help</button>
+        <button id="layers-close-btn">×</button>
+      </div>
+    </div>
+
+    <div id="help-box"></div>
+
+    <div class="layer-item">
+      <button id="locate-btn">📍 Show My Location</button>
+    </div>
+
+    <h3>Layers</h3>
+
+    <div class="layer-item">
+      <input type="checkbox" id="chk-prow" />
+      <span class="layer-title">Public Rights of Way</span>
+      <div class="slider-row">
+        <input id="slider-prow" type="range" min="0" max="1" step="0.01" value="1.0">
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <input type="checkbox" id="chk-crow" />
+      <span class="layer-title">CRoW Access Land</span>
+      <div class="slider-row">
+        <input id="slider-crow" type="range" min="0" max="1" step="0.01" value="0.5">
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <input type="checkbox" id="chk-esri" />
+      <span class="layer-title">Esri World Imagery</span>
+      <div class="slider-row">
+        <input id="slider-esri" type="range" min="0" max="1" step="0.01" value="1.0">
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <input type="checkbox" id="chk-norfolk" />
+      <span class="layer-title">Ordnance Survey 1886 6 inch to the mile</span>
+      <div class="slider-row">
+        <input id="slider-norfolk" type="range" min="0" max="1" step="0.01" value="1.0">
+      </div>
+    </div>
+
+    <div class="layer-item">
+      <input type="checkbox" id="chk-osm" checked />
+      <span class="layer-title">OpenStreetMap</span>
+      <div class="slider-row">
+        <input id="slider-osm" type="range" min="0" max="1" step="0.01" value="1.0">
+      </div>
+    </div>
+  </div>
+
+  <div id="help-overlay">
+    <div id="help-dialog">
+      <button id="help-close">Close</button>
+      <h2>How to use this map</h2>
+      <p>The large area on the left is the map itself. You can move around by clicking and dragging.</p>
+      <h3>Locate Me</h3>
+      <p>Click the "Show My Location" button to find your current position.</p>
+      <p>Once found, the map will follow you as you move. <b>If you pan or zoom manually, tracking will pause</b> so you can look around. Click the button again to snap back to your location.</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/esri-leaflet/dist/esri-leaflet.js"></script>
+
+  <script>
+    var homeCenter = [51.77219, 0.79550];
+    var homeZoom = 16;
+
+    var map = L.map('map').setView(homeCenter, homeZoom);
+
+    // Create panes to manage stacking order
+    // Order from bottom to top:
+    map.createPane('pane-osm');     map.getPane('pane-osm').style.zIndex = 400;
+    // pane-os1886 removed
+    map.createPane('pane-norfolk'); map.getPane('pane-norfolk').style.zIndex = 420;
+    map.createPane('pane-esri');    map.getPane('pane-esri').style.zIndex = 430;
+    
+    // Pane for CRoW land (Between Imagery and PROW)
+    map.createPane('pane-crow');    map.getPane('pane-crow').style.zIndex = 435;
+    
+    map.createPane('pane-prow');    map.getPane('pane-prow').style.zIndex = 440;
+
+    var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      pane: 'pane-osm',
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    var esriImagery = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        pane: 'pane-esri',
+        attribution: 'Tiles © Esri'
+      }
+    );
+
+    var norfolkOverlay = L.tileLayer(
+      'https://mapseries-tilesets.s3.amazonaws.com/os/six-inch-essex/{z}/{x}/{y}.png',
+      {
+        maxZoom: 19,
+        pane: 'pane-norfolk',
+        attribution: 'Rendered with MapTiler Desktop'
+      }
+    );
+
+    // OS 1886 25 inch layer definition removed
+
+    // CRoW Access Land Layer
+    var crowLayer = L.esri.featureLayer({
+      url: 'https://services.arcgis.com/JJzESW51TqeY9uat/arcgis/rest/services/CRoW_Act_2000_Section_4_Conclusive_Registered_Common_Land/FeatureServer/0',
+      pane: 'pane-crow',
+      style: function () {
+        return { 
+          color: '#e67e22',   // Orange border
+          weight: 1, 
+          fillColor: '#e67e22', // Orange fill
+          fillOpacity: 0.5 
+        };
+      },
+      attribution: 'Natural England'
+    });
+    // Set initial opacity to match slider
+    crowLayer.setStyle({ fillOpacity: 0.5, opacity: 0.5 });
+
+
+    var prowLayer = L.esri.featureLayer({
+      url: 'https://services-eu1.arcgis.com/48zF6lPtAjyLTDSU/arcgis/rest/services/PROW_view/FeatureServer/0',
+      pane: 'pane-prow',
+      style: function () {
+        return { color: '#ff00c5', weight: 2.5, opacity: 1 };
+      },
+      attribution: 'Norfolk County Council'
+    });
+
+    function bindToggle(chkId, layer) {
+      var chk = document.getElementById(chkId);
+      chk.addEventListener('change', function () {
+        if (chk.checked) { if (!map.hasLayer(layer)) layer.addTo(map); }
+        else { if (map.hasLayer(layer)) map.removeLayer(layer); }
+      });
+    }
+
+    function bindOpacity(sliderId, layer, isVector) {
+      var slider = document.getElementById(sliderId);
+      slider.addEventListener('input', function () {
+        var v = parseFloat(this.value);
+        if (isVector) { 
+           // For vector layers, we often want to scale fill and stroke together
+           layer.setStyle({ opacity: v, fillOpacity: v }); 
+        }
+        else if (layer.setOpacity) { layer.setOpacity(v); }
+      });
+    }
+
+    bindToggle('chk-osm', osm);
+    bindToggle('chk-esri', esriImagery);
+    bindToggle('chk-norfolk', norfolkOverlay);
+    // bindToggle('chk-os1886', os1886); // Removed
+    bindToggle('chk-prow', prowLayer);
+    bindToggle('chk-crow', crowLayer);
+
+    bindOpacity('slider-osm', osm, false);
+    bindOpacity('slider-esri', esriImagery, false);
+    bindOpacity('slider-norfolk', norfolkOverlay, false);
+    // bindOpacity('slider-os1886', os1886, false); // Removed
+    bindOpacity('slider-prow', prowLayer, true);
+    bindOpacity('slider-crow', crowLayer, true);
+
+
+    /* ----------------------------------------------------
+       GEOLOCATION LOGIC
+       ---------------------------------------------------- */
+    var userMarker, userCircle;
+    var followUser = false;  
+    var isWatching = false;  
+    var locateBtn = document.getElementById('locate-btn');
+
+    function onLocationFound(e) {
+      var radius = e.accuracy / 2;
+
+      if (userMarker) {
+        userMarker.setLatLng(e.latlng);
+        userCircle.setLatLng(e.latlng).setRadius(radius);
+      } else {
+        userMarker = L.marker(e.latlng).addTo(map).bindPopup("You are here");
+        userCircle = L.circle(e.latlng, radius).addTo(map);
+      }
+
+      if (followUser) {
+        map.fitBounds(e.bounds, { maxZoom: 18 });
+      }
+    }
+
+    function onLocationError(e) {
+      alert("Error finding location: " + e.message);
+      followUser = false;
+      locateBtn.classList.remove('active-tracking');
+    }
+
+    map.on('locationfound', onLocationFound);
+    map.on('locationerror', onLocationError);
+
+    locateBtn.addEventListener('click', function() {
+      followUser = true;
+      locateBtn.classList.add('active-tracking');
+      
+      if (!isWatching) {
+        map.locate({ 
+          setView: false, 
+          maxZoom: 18, 
+          watch: true, 
+          enableHighAccuracy: true 
+        });
+        isWatching = true;
+      } else {
+        if (userMarker) {
+           map.flyTo(userMarker.getLatLng(), 18);
+        }
+      }
+    });
+
+    map.on('dragstart zoomstart', function() {
+      if (followUser) {
+        followUser = false;
+        locateBtn.classList.remove('active-tracking');
+      }
+    });
+
+
+    /* ----------------------------------------------------
+       UI Controls (Help, Home, Layers)
+       ---------------------------------------------------- */
+    var helpBtn = document.getElementById('help-btn');
+    var helpOverlay = document.getElementById('help-overlay');
+    var helpClose = document.getElementById('help-close');
+
+    helpBtn.addEventListener('click', function () { helpOverlay.style.display = 'block'; });
+    helpClose.addEventListener('click', function () { helpOverlay.style.display = 'none'; });
+    helpOverlay.addEventListener('click', function (e) {
+      if (e.target === helpOverlay) { helpOverlay.style.display = 'none'; }
+    });
+
+    var HomeControl = L.Control.extend({
+      options: { position: 'topleft' },
+      onAdd: function (map) {
+        var container = L.DomUtil.create('div', 'leaflet-control-home leaflet-bar');
+        var button = L.DomUtil.create('button', '', container);
+        button.innerHTML = '🏠';
+        L.DomEvent.on(button, 'click', function (e) {
+          L.DomEvent.stopPropagation(e);
+          L.DomEvent.preventDefault(e);
+          followUser = false;
+          locateBtn.classList.remove('active-tracking');
+          map.setView(homeCenter, homeZoom);
+        });
+        return container;
+      }
+    });
+
+    map.addControl(new HomeControl());
+
+    var layersPanel = document.getElementById('layers-panel');
+    var layersCloseBtn = document.getElementById('layers-close-btn');
+    var layersToggleBtn = document.getElementById('layers-toggle-btn');
+
+    function hideLayersPanel() {
+      layersPanel.classList.add('hidden');
+      layersToggleBtn.style.display = 'block';
+    }
+
+    function showLayersPanel() {
+      layersPanel.classList.remove('hidden');
+      layersToggleBtn.style.display = 'none';
+    }
+
+    layersCloseBtn.addEventListener('click', hideLayersPanel);
+    layersToggleBtn.addEventListener('click', showLayersPanel);
+
+    window.addEventListener('load', function () { map.invalidateSize(); });
+    window.addEventListener('resize', function () { map.invalidateSize(); });
+  </script>
+</body>
+</html>
